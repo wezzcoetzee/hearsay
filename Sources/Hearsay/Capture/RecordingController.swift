@@ -49,6 +49,8 @@ final class RecordingController: ObservableObject {
     /// A cancelled run still unwinding (Whisper only notices cancellation between
     /// tracks). Awaited before the same files are processed or deleted again.
     private var unwinding: Task<Void, Never>?
+    /// A stopped recording whose tracks are still being closed. Quitting waits on it.
+    private var closing: Task<Void, Never>?
     /// Covers the awaits inside `start`, where `state` is still idle and a second
     /// start (a double click, or auto-detect firing) would race for the same devices.
     private var isStarting = false
@@ -273,23 +275,32 @@ final class RecordingController: ObservableObject {
 
     func stop() async {
         guard let session = current else { return }
-        current = nil
         state = .finishing
-        detectionTask?.cancel()
-        detectionTask = nil
-        session.detectedParticipants = participantAccumulator.resolved()
-        activityMonitor.stop()
-        levels.stop()
-        micCapture.stop()
-        await systemCapture.stop()
-        session.finishedAt = Date()
-        do {
-            try session.advance(to: .recorded)
-        } catch {
-            // The audio is still on disk; the next launch rebuilds the session from it.
-            NSLog("Couldn't record session progress: \(error)")
-        }
+        await finishCapture(of: session)
         await process(session)
+    }
+
+    /// Closes both tracks and marks the recording `.recorded`. `current` is cleared before
+    /// the first await, so a second Stop can't finalize the same files again. The work
+    /// runs as `closing`, so a quit that arrives mid-way waits for it instead of cutting
+    /// the call audio short.
+    private func finishCapture(of session: RecordingSession) async {
+        current = nil
+        session.detectedParticipants = participantAccumulator.resolved()
+        let task = Task {
+            let starts = await teardown()
+            session.finishedAt = Date()
+            session.recordTrackStarts(system: starts.system, mic: starts.mic)
+            do {
+                try session.advance(to: .recorded)
+            } catch {
+                // The audio is still on disk; the next launch rebuilds the session from it.
+                NSLog("Couldn't record session progress: \(error)")
+            }
+        }
+        closing = task
+        await task.value
+        if closing == task { closing = nil }
     }
 
     /// Auto-detection saw a call app quit. Only a recording of that call stops: manual
@@ -448,32 +459,30 @@ final class RecordingController: ObservableObject {
         }
     }
 
-    /// Closes the audio of a call still being recorded, so quitting mid-call leaves
-    /// intact files that show under Needs Attention on the next launch. Processing is
-    /// left for then: the quit shouldn't wait on a transcription.
+    /// Closes the audio of a call still being recorded, or waits for a Stop that is
+    /// still closing it, so quitting leaves intact files that show under Needs Attention
+    /// on the next launch. Processing is left for then: the quit shouldn't wait on a
+    /// transcription.
     func finishForQuit() async {
-        guard let session = current else { return }
-        // Cleared before the first await, as in `stop()`, so a Stop arriving
-        // mid-teardown can't finalize the same files a second time.
-        current = nil
-        session.detectedParticipants = participantAccumulator.resolved()
-        await teardown()
-        session.finishedAt = Date()
-        do {
-            try session.advance(to: .recorded)
-        } catch {
-            NSLog("Couldn't record session progress before quitting: \(error)")
+        if let session = current {
+            await finishCapture(of: session)
+        } else {
+            await closing?.value
         }
     }
 
-    private func teardown() async {
+    /// Stops everything a recording runs. Returns when each track's first sample was
+    /// captured, in host-clock seconds, so the two can be lined up.
+    @discardableResult
+    private func teardown() async -> (system: TimeInterval?, mic: TimeInterval?) {
         detectionTask?.cancel()
         detectionTask = nil
         activityMonitor.stop()
         levels.stop()
-        await systemCapture.stop()
-        micCapture.stop()
+        let system = await systemCapture.stop()
+        let mic = micCapture.stop()
         current = nil
+        return (system, mic)
     }
 }
 

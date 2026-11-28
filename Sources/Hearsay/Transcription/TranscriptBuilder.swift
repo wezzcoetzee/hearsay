@@ -22,9 +22,12 @@ struct TranscriptBuilder {
     let transcriber: Transcribing
     let diarizer: Diarizing
 
+    /// `systemOffset` is how many seconds into the mic track the system track begins;
+    /// the system transcript is shifted by it so both share the mic's timeline.
     func build(
         system: URL?,
         mic: URL,
+        systemOffset: TimeInterval = 0,
         model: String,
         diarize: Bool,
         hints: [String] = [],
@@ -43,7 +46,8 @@ struct TranscriptBuilder {
             (others, diarizationFailed) = try await diarized(others, audio: system, onProgress: onProgress)
         }
 
-        return (TranscriptMerger.merge(others, mine), diarizationFailed)
+        // Shifted only now: diarization reads the system file on its own timeline.
+        return (TranscriptMerger.merge(others.map { $0.shifted(by: systemOffset) }, mine), diarizationFailed)
     }
 
     private func buildFromMicAlone(

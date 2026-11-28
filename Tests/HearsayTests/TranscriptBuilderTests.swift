@@ -21,6 +21,21 @@ import Testing
         #expect(out.segments.map(\.speaker) == [.me, .others])
     }
 
+    @Test func shiftsCallAudioOntoTheMicTimeline() async throws {
+        // The far end's first sound came 60 s into the call, so that's where their track begins.
+        let transcriber = FakeTranscriber(
+            others: [makeSegment(0, "theirs", .others)],
+            mine: [makeSegment(30, "mine", .me)]
+        )
+        let diarizer = FakeDiarizer(spans: [SpeakerSpan(start: 0, end: 2, speakerId: 0)])
+        let out = try await builder(transcriber, diarizer)
+            .build(system: system, mic: mic, systemOffset: 60, model: "base", diarize: true)
+        #expect(out.segments.map(\.text) == ["mine", "theirs"])
+        #expect(out.segments.last?.start == 60)
+        // Diarized on the system file's own timeline, before the shift.
+        #expect(out.segments.last?.speaker == Speaker.numbered(0))
+    }
+
     @Test func leavesSpeakersUntouchedWhenDiarizeDisabled() async throws {
         let transcriber = FakeTranscriber(others: [makeSegment(0, "hi", .others)], mine: [])
         let diarizer = FakeDiarizer(spans: [SpeakerSpan(start: 0, end: 2, speakerId: 0)])

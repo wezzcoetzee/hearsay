@@ -99,6 +99,7 @@ struct NotePipeline {
         let built = try await transcript.build(
             system: session.systemAudioURL,
             mic: session.micAudioURL,
+            systemOffset: session.systemTrackOffset ?? 0,
             model: input.model,
             diarize: input.diarize,
             hints: input.detectedParticipants

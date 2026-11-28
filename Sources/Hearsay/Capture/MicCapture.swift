@@ -21,6 +21,8 @@ final class MicFileWriter: @unchecked Sendable {
     private let lock = NSLock()
     private var file: AVAudioFile?
     private var converter: AVAudioConverter?
+    /// Host-clock time, in seconds, of the first buffer written: the mic track's zero.
+    private var firstSampleTime: TimeInterval?
     private let onFailure: @Sendable (Error) -> Void
 
     /// `onFailure` hears about every failed write; the caller decides how often to pass it on.
@@ -29,11 +31,14 @@ final class MicFileWriter: @unchecked Sendable {
         self.onFailure = onFailure
     }
 
-    func write(_ buffer: AVAudioPCMBuffer) {
+    func write(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime) {
         let failure: Error? = lock.withLock {
             guard let file else { return nil }
             do {
                 try file.write(from: try converted(buffer, to: file.processingFormat))
+                if firstSampleTime == nil, time.isHostTimeValid {
+                    firstSampleTime = AVAudioTime.seconds(forHostTime: time.hostTime)
+                }
                 return nil
             } catch {
                 return error
@@ -42,10 +47,14 @@ final class MicFileWriter: @unchecked Sendable {
         if let failure { onFailure(failure) }
     }
 
-    func close() {
+    /// Closes the file. Returns the host-clock time, in seconds, of the first buffer
+    /// written, or `nil` when nothing was.
+    @discardableResult
+    func close() -> TimeInterval? {
         lock.withLock {
             file = nil
             converter = nil
+            return firstSampleTime
         }
     }
 
@@ -120,8 +129,11 @@ final class MicCapture {
         }
     }
 
-    func stop() {
-        guard isRunning else { return }
+    /// Stops capture and closes the file. Returns the host-clock time, in seconds, of the
+    /// track's first sample, or `nil` when no audio was written.
+    @discardableResult
+    func stop() -> TimeInterval? {
+        guard isRunning else { return nil }
         isRunning = false
         reporter.arm(nil)
         if let configurationObserver {
@@ -130,8 +142,8 @@ final class MicCapture {
         }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        writer?.close()
-        writer = nil
+        defer { writer = nil }
+        return writer?.close()
     }
 
     private func run(inputFormat: AVAudioFormat) throws {
@@ -144,8 +156,8 @@ final class MicCapture {
         // skipped the rest of `RecordingController.start`: call audio kept recording, the
         // menu never showed it, and the next actor check crashed the app.
         try ObjCException.catching {
-            input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [levels] buffer, _ in
-                writer.write(buffer)
+            input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [levels] buffer, time in
+                writer.write(buffer, at: time)
                 levels.submitMic(AudioLevel.level(of: buffer))
             }
         }

@@ -12,7 +12,8 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unc
     private var writer: AVAssetWriter?
     private var input: AVAssetWriterInput?
     private var sessionStarted = false
-    private var finalizeResumed = false
+    /// Presentation time of the first sample written: the system track's zero.
+    private var firstSampleTime: CMTime?
     private let queue = DispatchQueue(label: "com.wcoetzee.hearsay.systemaudio")
     private let levels: AudioLevelSink
 
@@ -63,6 +64,7 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unc
         self.writer = writer
         self.input = input
         self.sessionStarted = false
+        self.firstSampleTime = nil
         reporter.arm(onInterrupted)
 
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
@@ -71,31 +73,41 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unc
         try await stream.startCapture()
     }
 
-    func stop() async {
+    /// Stops capture and finalizes the file. Returns the host-clock time, in seconds, of
+    /// the track's first sample, or `nil` when no audio was written.
+    @discardableResult
+    func stop() async -> TimeInterval? {
         reporter.arm(nil)
         if let stream {
             try? await stream.stopCapture()
             self.stream = nil
         }
 
-        await withCheckedContinuation { continuation in
+        return await withCheckedContinuation { continuation in
             queue.async {
-                self.finalizeResumed = false
+                // Hand the writer off before finishing it, so the next `start` never shares
+                // state with a stop that is still finalizing.
+                let writer = self.writer
+                let firstSample = self.firstSampleTime.map(CMTimeGetSeconds)
                 self.input?.markAsFinished()
+                self.writer = nil
+                self.input = nil
+                self.sessionStarted = false
+                self.firstSampleTime = nil
+
+                guard let writer, writer.status == .writing else {
+                    continuation.resume(returning: firstSample)
+                    return
+                }
+                // Finishing and the timeout both call `finish`; whichever comes first resumes.
+                let finalizing = Finalizing(writer)
                 let finish: @Sendable () -> Void = {
-                    guard !self.finalizeResumed else { return }
-                    self.finalizeResumed = true
-                    self.writer = nil
-                    self.input = nil
-                    self.sessionStarted = false
-                    continuation.resume()
+                    guard !finalizing.resumed else { return }
+                    finalizing.resumed = true
+                    continuation.resume(returning: firstSample)
                 }
-                if let writer = self.writer, writer.status == .writing {
-                    writer.finishWriting { self.queue.async(execute: finish) }
-                    self.queue.asyncAfter(deadline: .now() + 8, execute: finish)
-                } else {
-                    finish()
-                }
+                writer.finishWriting { self.queue.async(execute: finish) }
+                self.queue.asyncAfter(deadline: .now() + 8, execute: finish)
             }
         }
     }
@@ -107,7 +119,9 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unc
         guard let writer, let input else { return }
 
         if writer.status == .unknown, writer.startWriting() {
-            writer.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+            let start = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            writer.startSession(atSourceTime: start)
+            firstSampleTime = start
             sessionStarted = true
         }
         if writer.status == .failed {
@@ -122,6 +136,19 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, SCStreamDelegate, @unc
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         NSLog("SystemAudioCapture stopped with error: \(error.localizedDescription)")
         reporter.report(error)
+    }
+
+    /// One stop's finalization: keeps its writer alive until `finishWriting` calls back,
+    /// and remembers whether that stop has resumed. Owned by one stop, so a timeout left
+    /// over from an earlier stop can never resume or clear the next one. Only touched on
+    /// `queue`.
+    private final class Finalizing: @unchecked Sendable {
+        let writer: AVAssetWriter
+        var resumed = false
+
+        init(_ writer: AVAssetWriter) {
+            self.writer = writer
+        }
     }
 
     enum CaptureError: LocalizedError {
