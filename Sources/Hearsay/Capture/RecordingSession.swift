@@ -84,6 +84,11 @@ final class RecordingSession {
     var setAsideReason: String?
     /// Why the saved note has no summary, when summaries are on but one couldn't be made.
     var summaryFailure: String?
+    /// Seconds after the mic track's first sample that the system track's first sample
+    /// landed. Each file starts at its own first sample, so the system transcript is
+    /// shifted by this to line up with the mic's. `nil` when a track wrote nothing, or for
+    /// recordings made before it was kept.
+    private(set) var systemTrackOffset: TimeInterval?
 
     let directory: URL
 
@@ -125,12 +130,22 @@ final class RecordingSession {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    /// Notes when each track's first sample was captured, as host-clock seconds. A gap
+    /// longer than the call itself can't be real (the two clocks disagreed), so it's
+    /// dropped rather than shifting every line of the transcript.
+    func recordTrackStarts(system: TimeInterval?, mic: TimeInterval?) {
+        guard let system, let mic else { return }
+        let offset = system - mic
+        systemTrackOffset = abs(offset) <= duration ? offset : nil
+    }
+
     func advance(to progress: Progress) throws {
         self.progress = progress
         try prepareDirectory()
         let manifest = Manifest(
             id: id, source: source, startedAt: startedAt, finishedAt: finishedAt,
-            progress: progress, detectedParticipants: detectedParticipants)
+            progress: progress, detectedParticipants: detectedParticipants,
+            systemTrackOffset: systemTrackOffset)
         try JSONEncoder().encode(manifest).write(to: manifestURL, options: .atomic)
     }
 
@@ -176,6 +191,7 @@ final class RecordingSession {
                 progress: manifest.progress, directory: directory)
             session.finishedAt = manifest.finishedAt
             session.detectedParticipants = manifest.detectedParticipants
+            session.systemTrackOffset = manifest.systemTrackOffset
         } else if let startedAt = folderDateFormatter().date(from: String(directory.lastPathComponent.prefix(19))) {
             // Older recordings didn't note their source. Every one of them was a call.
             session = RecordingSession(
@@ -198,6 +214,8 @@ final class RecordingSession {
         let finishedAt: Date?
         let progress: Progress
         let detectedParticipants: [String]
+        /// Missing from manifests written before the tracks were aligned.
+        let systemTrackOffset: TimeInterval?
     }
 
     private static func micAudioURL(in directory: URL) -> URL { directory.appendingPathComponent("mic.caf") }

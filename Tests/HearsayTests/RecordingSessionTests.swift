@@ -49,6 +49,27 @@ import Testing
         #expect(found.first?.startedAt == start)
     }
 
+    @Test func trackOffsetSurvivesARelaunch() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = try recording(progress: .recording)
+        session.finishedAt = session.startedAt.addingTimeInterval(600)
+        session.recordTrackStarts(system: 1_060, mic: 1_000)
+        try session.advance(to: .recorded)
+
+        let recovered = try #require(RecordingSession.unfinished(in: folder).first)
+
+        #expect(recovered.systemTrackOffset == 60)
+    }
+
+    @Test func trackOffsetLongerThanTheCallIsDropped() throws {
+        let session = RecordingSession(source: .slack, in: folder)
+        session.finishedAt = session.startedAt.addingTimeInterval(600)
+
+        session.recordTrackStarts(system: 5_000, mic: 1_000)
+
+        #expect(session.systemTrackOffset == nil)
+    }
+
     @Test func savedTranscriptSurvivesARelaunch() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let session = try recording(progress: .recorded)

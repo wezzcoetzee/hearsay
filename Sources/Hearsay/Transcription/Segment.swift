@@ -26,4 +26,8 @@ struct TranscriptSegment: Codable, Sendable {
     func relabeled(_ speaker: Speaker) -> TranscriptSegment {
         TranscriptSegment(start: start, end: end, text: text, speaker: speaker)
     }
+
+    func shifted(by seconds: Double) -> TranscriptSegment {
+        TranscriptSegment(start: start + seconds, end: end + seconds, text: text, speaker: speaker)
+    }
 }
