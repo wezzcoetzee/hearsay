@@ -18,6 +18,14 @@ See [DESIGN.md](DESIGN.md) for the full design and [PRODUCT.md](PRODUCT.md) for 
 - Apple Silicon, macOS 14+
 - Xcode 16+ / Swift 6 toolchain
 
+## Install
+
+Download the `.dmg` from [Releases](https://github.com/wezzcoetzee/hearsay/releases) and drag Hearsay into Applications. The build isn't notarized, so macOS blocks the first launch. Clear the quarantine flag once:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Hearsay.app
+```
+
 ## Build & run
 
 ```sh
