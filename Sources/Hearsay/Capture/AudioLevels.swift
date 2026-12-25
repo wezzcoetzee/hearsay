@@ -2,6 +2,29 @@ import AVFoundation
 import Accelerate
 import CoreMedia
 import Foundation
+import Observation
+
+// Separate observation keeps the floating panel from redrawing as old peaks scroll past.
+@MainActor @Observable
+final class LevelHistory {
+    struct Sample: Equatable {
+        let mic: Float
+        let system: Float
+    }
+
+    static let capacity = 46
+    private(set) var samples = Array(repeating: Sample(mic: 0, system: 0), count: capacity)
+
+    func append(mic: Float, system: Float) {
+        let next = Sample(mic: mic, system: system)
+        guard !samples.allSatisfy({ $0 == next }) else { return }
+        samples = Array(samples.dropFirst()) + [next]
+    }
+
+    func reset() {
+        samples = Array(repeating: Sample(mic: 0, system: 0), count: Self.capacity)
+    }
+}
 
 /// Loudness maths shared by both capture paths: raw audio in, 0...1 meter reading out.
 enum AudioLevel {
@@ -156,6 +179,7 @@ final class AudioLevelMonitor: ObservableObject {
     @Published private(set) var tracksSystemAudio = true
 
     let sink = AudioLevelSink()
+    let history = LevelHistory()
 
     /// How far a meter may fall in a single frame, so peaks decay instead of flickering.
     private let fallPerFrame: Float = 0.12
@@ -181,6 +205,7 @@ final class AudioLevelMonitor: ObservableObject {
         pump?.cancel()
         pump = nil
         sink.reset()
+        history.reset()
         micSilence.reset()
         update(\.mic, to: 0)
         update(\.system, to: 0)
@@ -190,6 +215,7 @@ final class AudioLevelMonitor: ObservableObject {
 
     func tick(now: Date) {
         let peaks = sink.drain()
+        history.append(mic: peaks.mic, system: peaks.system)
         micSilence.record(level: peaks.mic, at: now)
         update(\.mic, to: smoothed(from: mic, toward: peaks.mic))
         update(\.system, to: smoothed(from: system, toward: peaks.system))
@@ -209,6 +235,14 @@ final class AudioLevelMonitor: ObservableObject {
     extension AudioLevelMonitor {
         /// Fixed meter readings for the screenshot catalog. Debug builds only.
         func stageForScreenshots(mic: Float, system: Float, micSilent: Bool = false, tracksSystemAudio: Bool = true) {
+            let envelope: [Float] = [
+                0, 0.1, 0.55, 0.3, 1, 0.7, 0.33, 0.14, 0, 0, 0.2, 0.64, 0.8, 0.4, 0.1, 0,
+                0.08, 0.3, 0.55, 0.84, 0.43, 0.76, 0.45, 0.11, 0, 0, 0.1, 0.2, 0.1, 0,
+                0.33, 0.8, 0.5, 0.98, 0.6, 0.72, 0.3, 0.15, 0, 0, 0, 0.08, 0.24, 0.5, 0.35, 0.12,
+            ]
+            for i in 0..<LevelHistory.capacity {
+                history.append(mic: mic * envelope[i % envelope.count], system: system * envelope[(i + 7) % envelope.count])
+            }
             self.mic = mic
             self.system = system
             self.micSilent = micSilent

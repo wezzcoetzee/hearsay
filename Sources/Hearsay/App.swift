@@ -5,26 +5,15 @@ enum AppInfo {
     static let displayName = "Hearsay"
 }
 
-/// The tinted waveform tile and app name that head the menu.
-struct AppHeader<Trailing: View>: View {
-    @ViewBuilder var trailing: Trailing
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "waveform")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 24, height: 24)
-                .background(
-                    Color.accentColor.opacity(0.15),
-                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                )
-                .accessibilityHidden(true)
-            Text(AppInfo.displayName).font(.headline)
-            Spacer()
-            trailing
-        }
-    }
+private enum Studio {
+    static let background = Color(red: 0.094, green: 0.098, blue: 0.133)
+    static let action = Color(red: 0.33, green: 0.28, blue: 0.77)
+    static let violet = Color(red: 0.69, green: 0.65, blue: 1)
+    static let mint = Color(red: 0.32, green: 0.87, blue: 0.8)
+    static let coral = Color(red: 1, green: 0.39, blue: 0.42)
+    static let card = LinearGradient(
+        colors: [Color(red: 0.21, green: 0.2, blue: 0.32), Color(red: 0.14, green: 0.14, blue: 0.2)],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
 }
 
 /// The menu-bar icon is the only status visible without opening the menu, so it
@@ -146,7 +135,7 @@ struct MenuContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header
+            header.tint(.primary)
 
             // Setup that's still missing comes first, and its button is the prominent
             // one: a disabled Start would only draw the eye to something that can't work.
@@ -159,7 +148,6 @@ struct MenuContent: View {
             }
 
             if startDisabledReason == nil || !recorder.state.isIdle {
-                Divider()
                 currentJob
             }
             if permissions.microphone.isGranted, !permissions.screenRecording.isGranted, recorder.state.isIdle {
@@ -169,11 +157,16 @@ struct MenuContent: View {
             needsAttentionBlock
             historyBlock
 
-            Divider()
-            footer
+            if settings.cloudSummaryActive || permissions.screenRecording.isGranted {
+                Divider()
+                footer
+            }
         }
-        .padding(14)
+        .padding(16)
         .frame(width: Self.width)
+        .background(Studio.background)
+        .tint(Studio.violet)
+        .environment(\.colorScheme, .dark)
         // Back to the short list once it's short again, so Show Fewer never goes
         // missing while a scroller is still up.
         .onChange(of: recorder.needsAttention.count) { _, count in
@@ -192,7 +185,20 @@ struct MenuContent: View {
     }
 
     private var header: some View {
-        AppHeader {
+        HStack(spacing: 8) {
+            Image(systemName: "waveform")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Studio.violet)
+                .accessibilityHidden(true)
+            Text(AppInfo.displayName).font(.title3.bold())
+            Spacer()
+            SettingsLink {
+                Image(systemName: "slider.horizontal.3").frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+            .help("Settings…")
+            .accessibilityLabel("Settings")
+            .keyboardShortcut(",")
             IconButton(symbol: "power", label: "Quit \(AppInfo.displayName)", help: "Quit") {
                 guard recorder.isBusy else { return NSApplication.shared.terminate(nil) }
                 guard
@@ -233,15 +239,10 @@ struct MenuContent: View {
             RecordingStatus(
                 since: since, source: recorder.lastSource,
                 folderPath: settings.outputFolderPath,
-                levels: levels, issue: recorder.captureWarning)
-            Button {
+                levels: levels, issue: recorder.captureWarning
+            ) {
                 Task { await recorder.toggle() }
-            } label: {
-                recordLabel("Stop Recording", symbol: "stop.circle.fill")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(.red)
         case .finishing:
             ProcessingCard(title: "Saving audio", source: recorder.processingSource)
         case .processing(.reviewing):
@@ -284,6 +285,7 @@ struct MenuContent: View {
                         .padding(.vertical, 3)
                 }
                 .buttonStyle(.bordered)
+                .tint(Studio.violet)
                 .fixedSize()
                 .help("Record a meeting in the room: the microphone only, every voice told apart")
                 .accessibilityLabel("Record in Person")
@@ -298,6 +300,7 @@ struct MenuContent: View {
             }
         }
         .buttonStyle(.borderedProminent)
+        .tint(Studio.action)
         .controlSize(.large)
         .disabled(startDisabledReason != nil)
         .help(startDisabledReason ?? "")
@@ -376,6 +379,7 @@ struct MenuContent: View {
                 Text(action).leadButtonLabel()
             }
             .buttonStyle(.borderedProminent)
+            .tint(Studio.action)
             .controlSize(.large)
         }
     }
@@ -481,8 +485,7 @@ struct MenuContent: View {
     @ViewBuilder
     private var historyBlock: some View {
         if !history.entries.isEmpty {
-            Divider()
-            historySection
+            historySection.tint(.primary)
         } else if permissions.allGranted && settings.hasOutputFolder && recorder.needsAttention.isEmpty
             && recorder.state.isIdle && recorder.lastSave == nil
         {
@@ -512,14 +515,9 @@ struct MenuContent: View {
             if permissions.screenRecording.isGranted {
                 TrailingSwitch(title: "Auto-detect calls", isOn: $settings.autoDetect)
                     .controlSize(.small)
+                    .tint(.indigo)
                     .help(Copy.autoDetectExplanation)
             }
-            SettingsLink {
-                Label("Settings…", systemImage: "gearshape")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.primary)
-            .keyboardShortcut(",")
         }
     }
 
@@ -569,22 +567,17 @@ struct MenuContent: View {
                 .padding(.horizontal, 2)
             } else {
                 HStack(spacing: 6) {
-                    Text("Recent Recordings")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Text("Recent recordings").font(.body.weight(.semibold))
                     Spacer()
                     if let folder = settings.outputFolderPath {
                         IconButton(symbol: "folder", label: "Open the notes folder") {
                             NSWorkspace.shared.open(URL(fileURLWithPath: folder))
                         }
                     }
-                    Button("Clear…") {
+                    IconButton(symbol: "ellipsis", label: "Clear recent recordings…", help: "Clear this list. Notes are not deleted.") {
                         deleting = nil
                         confirmingClear = true
                     }
-                    .buttonStyle(.borderless)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .help("Clear this list. Notes are not deleted.")
                 }
                 .padding(.horizontal, 2)
             }
@@ -632,68 +625,88 @@ private struct ProcessingCard: View {
         }
         .controlSize(.small)
         .padding(.horizontal, 10).padding(.vertical, 9)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(Studio.card, in: RoundedRectangle(cornerRadius: 13))
         .help(waitingOnUser ? "The note is saved once you've named the speakers." : "You can record again once this note is saved.")
     }
 }
 
-/// The live part of the menu while recording: what's recorded, where it goes, the
-/// timer and meters. Kept in its own view so the meters' fifteen updates a second
-/// redraw only this.
 private struct RecordingStatus: View {
     let since: Date
     let source: RecordingSource
     let folderPath: String?
     @ObservedObject var levels: AudioLevelMonitor
     let issue: CaptureIssue?
+    let stop: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(spacing: 10) {
             TimelineView(.periodic(from: since, by: 1)) { context in
                 let elapsed = Int(context.date.timeIntervalSince(since))
-                HStack(spacing: 6) {
-                    // The glyph carries the red; the words stay primary for contrast.
-                    Image(systemName: "record.circle.fill").foregroundStyle(.red)
-                    Text("Recording")
-                    Text(source.recordingName).foregroundStyle(.secondary).lineLimit(1)
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 5) {
+                            Circle().fill(Studio.coral).frame(width: 7, height: 7)
+                            Text("RECORDING").font(.caption.bold()).tracking(1)
+                                .foregroundStyle(Color(red: 1, green: 0.58, blue: 0.59))
+                        }
+                        Text(source.recordingName).fontWeight(.semibold).lineLimit(1)
+                    }
                     Spacer(minLength: 4)
-                    Text(ElapsedTime.clock(elapsed)).monospacedDigit()
+                    Text(ElapsedTime.clock(elapsed))
+                        .font(.system(size: 34, weight: .medium, design: .rounded)).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.68)
                 }
-                .font(.body.weight(.medium))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Recording \(source.recordingName), \(ElapsedTime.spoken(elapsed))")
             }
-            meterRow("Microphone", symbol: "mic.fill", level: levels.mic, isSilent: levels.micSilent)
-            if levels.tracksSystemAudio {
-                meterRow("Call audio", symbol: "speaker.wave.2.fill", level: levels.system, isSilent: false)
+            VStack(spacing: 4) {
+                meter("Mic", channel: \.mic, color: levels.micSilent ? .orange : Studio.violet)
+                if levels.tracksSystemAudio {
+                    meter("Call audio", channel: \.system, color: Studio.mint)
+                }
             }
             if let shown = issue ?? (levels.micSilent ? .micSilent : nil) {
                 Caution("\(shown.title). \(shown.detail)").font(.subheadline)
             }
-            if let folderPath {
-                Label("Saves to \((folderPath as NSString).lastPathComponent)", systemImage: "folder")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.middle)
-                    .help((folderPath as NSString).abbreviatingWithTildeInPath)
+            HStack {
+                if let folderPath {
+                    Label("Saves to \((folderPath as NSString).lastPathComponent)", systemImage: "folder")
+                        .font(.subheadline).lineLimit(1).truncationMode(.middle)
+                        .help((folderPath as NSString).abbreviatingWithTildeInPath)
+                }
+                Spacer(minLength: 4)
+                Button(action: stop) {
+                    Label("Stop", systemImage: "stop.fill")
+                        .font(.body.weight(.semibold)).foregroundStyle(Studio.background)
+                        .padding(.horizontal, 15).padding(.vertical, 8)
+                        .background(Studio.coral, in: Capsule())
+                }
+                .buttonStyle(.plain).fixedSize()
+                .accessibilityLabel("Stop Recording")
             }
         }
-        .padding(.horizontal, 10).padding(.vertical, 8)
-        .background(
-            .quaternary.opacity(0.5),
-            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(14)
+        .background(Studio.card, in: RoundedRectangle(cornerRadius: 13))
     }
 
-    private func meterRow(_ name: String, symbol: String, level: Float, isSilent: Bool) -> some View {
-        HStack(spacing: 8) {
-            ChannelMeter(
-                symbol: symbol, name: "\(name) level",
-                level: level, isSilent: isSilent, segments: 14)
-            Text(name)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Spacer(minLength: 0)
+    private func meter(_ name: String, channel: KeyPath<LevelHistory.Sample, Float>, color: Color) -> some View {
+        let samples = levels.history.samples
+        let level = samples.last.map { $0[keyPath: channel] } ?? Float.zero
+        return HStack(spacing: 8) {
+            Text(name).font(.subheadline).frame(width: 60, alignment: .leading)
+            Canvas { context, size in
+                let step = size.width / CGFloat(LevelHistory.capacity)
+                for (index, sample) in samples.enumerated() {
+                    let height = 3 + CGFloat(sample[keyPath: channel]) * (size.height - 3)
+                    let bar = CGRect(x: CGFloat(index) * step, y: (size.height - height) / 2, width: step - 2, height: height)
+                    context.fill(Path(roundedRect: bar, cornerRadius: 2), with: .color(color))
+                }
+            }
+            .frame(height: 28)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name) level")
+        .accessibilityValue(level == 0 ? "no sound" : "\(Int((level * 100).rounded())) percent")
     }
 }
 
@@ -786,27 +799,37 @@ private struct HistoryRow: View {
             Button {
                 if let note { NSWorkspace.shared.open(note) }
             } label: {
-                RowText(title: entry.source, subtitle: subtitle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                HStack(spacing: 9) {
+                    avatar
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(people ?? entry.source).fontWeight(.semibold)
+                        Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                    if let duration = entry.duration, !hovering {
+                        Text(ElapsedTime.length(duration)).font(.subheadline).foregroundStyle(.secondary).fixedSize()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(note == nil)
             .help(note == nil ? "The note was moved or deleted" : "Open note")
-            .accessibilityLabel("\(entry.source), \(subtitle)")
+            .accessibilityLabel([people ?? entry.source, subtitle, entry.duration.map(ElapsedTime.length)].compactMap { $0 }.joined(separator: ", "))
             .accessibilityHint(note == nil ? "" : "Opens the note")
             .accessibilityAction(named: "Remove from list", onRemove)
 
-            IconButton(
-                symbol: "minus.circle", label: "Remove \(entry.source) from list",
-                help: "Remove from list (the note is kept)", action: onRemove
-            )
-            .opacity(hovering ? 1 : 0)
-            // Hidden controls mustn't take keyboard focus; the context menu and the
-            // accessibility action cover keyboard and VoiceOver.
-            .disabled(!hovering)
-            .accessibilityHidden(true)
+            if hovering {
+                IconButton(
+                    symbol: "minus.circle", label: "Remove \(entry.source) from list",
+                    help: "Remove from list (the note is kept)", action: onRemove
+                )
+                .accessibilityHidden(true)
+            }
         }
+        .frame(minHeight: 36)
         .rowChrome(hovering: hovering)
         .onHover { hovering = $0 }
         .contextMenu {
@@ -819,13 +842,22 @@ private struct HistoryRow: View {
         }
     }
 
-    /// Who was there first, since that's what tells one Slack Huddle from the next,
-    /// capped at two names so a big meeting can't push the date off the row. A missing
-    /// note leads, since it explains why the row won't open.
+    private var avatar: some View {
+        let name = entry.participants?.first ?? entry.source
+        let initials = String(name.split(separator: " ").prefix(2).compactMap(\.first))
+        let colors = [Studio.violet, Studio.mint, Color(red: 1, green: 0.74, blue: 0.56)]
+        let index = initials.utf8.reduce(0) { $0 + Int($1) } % colors.count
+        return Text(initials.uppercased())
+            .font(.caption.bold()).foregroundStyle(Studio.background)
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .frame(width: 31, height: 31).background(colors[index], in: Circle())
+    }
+
     private var subtitle: String {
-        let date = entry.date.formatted(.dateTime.month().day().hour().minute())
-        let parts = [note == nil ? "note not found" : nil, people, date, entry.duration.map(ElapsedTime.length)]
-        return parts.compactMap { $0 }.joined(separator: " · ")
+        let time = entry.date.formatted(date: .omitted, time: .shortened)
+        let date = Calendar.current.isDateInToday(entry.date) ? time : entry.date.formatted(.dateTime.month().day().hour().minute())
+        let detail = note == nil ? "Note not found" : (people == nil ? nil : entry.source)
+        return [detail, date].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var people: String? {
@@ -875,7 +907,7 @@ private struct RowText: View {
 }
 
 private extension View {
-    /// The lead button's label in the menu's main slot (Record a Call, Stop Recording,
+    /// The lead button's label in the menu's main slot (Record a Call,
     /// or a setup step), so the slot keeps its size and weight as setup finishes.
     func leadButtonLabel() -> some View {
         font(.body.weight(.semibold))
