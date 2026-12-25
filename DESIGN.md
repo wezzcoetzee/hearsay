@@ -1,6 +1,6 @@
 ---
 name: Hearsay
-description: A macOS menu-bar recorder that transcribes calls on-device and files notes to your vault, dressed entirely in system-native materials.
+description: A macOS menu-bar recorder that transcribes calls on-device and files notes to your vault, with a dark Studio popover and system-native windows.
 colors:
   accent-tint: "#007AFF"
   recording-red: "#FF3B30"
@@ -104,10 +104,10 @@ components:
     rounded: "{rounded.row}"
     padding: "4px 8px"
   menu-card:
-    backgroundColor: "{colors.fill-quaternary}"
-    textColor: "{colors.label-primary}"
-    rounded: "{rounded.card}"
-    padding: "8px 10px"
+    backgroundColor: "#353351"
+    textColor: "#FFFFFF"
+    rounded: "13px"
+    padding: "14px"
   callout-box:
     backgroundColor: "{colors.fill-quaternary}"
     textColor: "{colors.label-secondary}"
@@ -132,9 +132,9 @@ components:
 
 **Creative North Star: "The Quiet Instrument"**
 
-This is a precision tool that sits in the menu bar and stays out of the way. Every surface is built from AppKit and SwiftUI system primitives, so the app reads as something that shipped with macOS rather than something bolted onto it. The bar for any control is the one PRODUCT.md sets: would this look out of place next to Bartender, CleanShot, or a native system menu? If yes, it does not ship. Color, type, materials, and controls are all inherited from the operating system, which means the interface adapts automatically to the user's appearance (light/dark), accent color, and Dynamic Type without a single override.
+The menu-bar popover is the Studio surface. It stays dark in both appearances, with a graphite background, a violet waveform mark and an indigo recording card. Settings and Quit sit in the header. Recent recordings lead with participant initials and names, falling back to the source when names are unavailable. The ellipsis asks for confirmation before clearing history.
 
-The system is deliberately thin. There is no custom palette, no custom font, no bespoke component library. That absence is the design: familiarity is the trust mechanism. Because the core action is recording a private conversation, the interface earns confidence by being legible and boring in exactly the way a system utility is boring. The one place the design raises its voice is state and consent: the recording dot, the call prompt, the permission flow, and the single cloud-summary boundary are all made obvious, never buried in chrome.
+Studio is the exception to the system palette and control defaults below. Keep its colors scoped to the popover. The other windows and panels inherit macOS appearance, accent and materials.
 
 The system explicitly rejects the things PRODUCT.md names as anti-references: no Electron or web-app feel, no custom window chrome, no loud SaaS dashboards with gradient accents or hero-metric templates, no dense settings walls, and nothing that reads as spyware-adjacent. When a surface needs personality, it gets it from correct system materials and honest copy, not from decoration.
 
@@ -151,7 +151,7 @@ The system explicitly rejects the things PRODUCT.md names as anti-references: no
 The palette is not authored; it is inherited. Every color is a SwiftUI semantic role that AppKit resolves at runtime for the user's appearance and accent selection. The hex values in the frontmatter are approximate Apple sRGB values for the default light appearance, provided only so tooling has something to render. They are not the source of truth.
 
 ### Primary
-- **System Accent** (`.accentColor` / `.tint`): The one interactive-emphasis color. Carries the primary button when idle, the call prompt's source glyph, onboarding step icons, the active step dot, and switch fills. Behind the menu header's waveform it appears once as a 15% tint tile. It is whatever the user set as their macOS accent, so it is never assumed to be blue.
+- **System Accent** (`.accentColor` / `.tint`): The one interactive-emphasis color. Carries the primary button when idle, the call prompt's source glyph, onboarding step icons, the active step dot, and switch fills. It is whatever the user set as their macOS accent, so it is never assumed to be blue.
 
 ### Secondary
 - **Recording Red** (`.red`): Reserved for the live recording state and errors. It tints the Stop button, the record glyph (menu card, panel, menu-bar icon) and the symbol on failure messages. Text beside it stays primary for contrast; the timer is primary too. Its scarcity is what makes "we are recording" unmistakable.
@@ -162,8 +162,8 @@ The palette is not authored; it is inherited. Every color is a SwiftUI semantic 
 - **Primary Label** (`.primary` / default foreground): All leading text, and the elapsed timer. Dynamic; near-black in light, near-white in dark.
 - **Secondary Label** (`.secondary`): The dominant text tone in this app. Row subtitles, captions, timestamps, helper copy, the call prompt's consent line, and form descriptions. Most text is intentionally secondary; the interface whispers.
 - **Tertiary Label** (`.tertiary`): Inactive onboarding step dots only.
-- **Surface Material** (system popover/window material): The background of the menu-bar window, the call prompt and the recording panel (`.regularMaterial`). A vibrant system material, not a flat fill.
-- **Quaternary Fill** (`.quaternary`): The tonal-layering device. At ~50% opacity behind the menu's recording and processing cards; at ~40% behind onboarding callouts. Menu rows on hover use `.primary` at 7% instead, so a hovered row never reads as a card.
+- **Surface Material** (system popover/window material): The background of the call prompt and the recording panel (`.regularMaterial`). A vibrant system material, not a flat fill.
+- **Quaternary Fill** (`.quaternary`): The tonal-layering device. At ~40% behind onboarding callouts. Menu rows on hover use `.primary` at 7% instead, so a hovered row never reads as a card.
 
 ### Named Rules
 **The Inherited Palette Rule.** Never introduce a literal hex value in UI code. Always reach for the semantic SwiftUI color (`.red`, `.secondary`, `.accentColor`, `.tint`). A hardcoded color breaks dark mode, breaks the user's accent choice, and breaks Increase Contrast. The frontmatter hex is a tooling approximation, not a token to type.
@@ -213,7 +213,7 @@ Rhythm runs on 6 and 8 for related items (icon to label, rows in a group), 12 an
 
 The system is flat by default and uses no custom shadow vocabulary. Depth is delegated entirely to native window materials: the `MenuBarExtra` window, floating panels and the call prompt each sit on the system's own translucent material and carry the system's own window shadow. Titlebars are transparent and hidden (`titlebarAppearsTransparent`, `titleVisibility = .hidden`) so the content material runs edge to edge.
 
-Within a surface, the only lift is tonal, not cast: menu cards and onboarding callouts sit on a `.quaternary` fill, and hovered rows on a faint primary wash. No drop shadow, no border, no glass blur added on top of the system's own.
+Within a surface, the only lift is tonal, not cast: Studio cards use an indigo gradient and onboarding callouts use `.quaternary`, and hovered rows on a faint primary wash. No drop shadow, no border, no glass blur added on top of the system's own.
 
 ### Named Rules
 **The No Custom Shadow Rule.** Never add a `.shadow()` or a synthetic glass/blur layer. macOS already provides the correct window shadow and material vibrancy. Anything layered on top reads as non-native, which is exactly the "built, not shipped" feel this product forbids.
@@ -224,9 +224,9 @@ Within a surface, the only lift is tonal, not cast: menu cards and onboarding ca
 
 Gently rounded, continuous-curvature corners (`style: .continuous`) scaled to the element's size, so nested shapes stay concentric in feel. Nothing is pill-shaped except the system's own switches, and nothing carries a border except native text fields.
 
-- **Control** (6pt): system button radius, never overridden; also the menu header's icon tile.
+- **Control** (6pt): system button radius, never overridden; the Studio Stop button uses a capsule.
 - **Row** (7pt): the hover highlight on menu rows.
-- **Card** (8pt): the menu's recording and processing cards.
+- **Card** (8pt): standard cards. Studio uses 13pt corners.
 - **Callout** (10pt): onboarding callouts.
 - **Panel** (12pt): the recording panel's own shape.
 - **Dots** (circles): the 6pt onboarding step dots and the recording dot.
@@ -237,8 +237,8 @@ Every control is a stock SwiftUI/AppKit primitive used with its default styling.
 
 ### Buttons
 - **Shape:** System default radius; never overridden.
-- **Primary:** `.borderedProminent`, tinted with the system accent. The single lead action on a surface (Record a Call, Save Note, a missing setup step, or the onboarding step action). Record a Call (with a bordered In Person beside it) and Stop Recording span the menu, and in the onboarding footer's default slot, where it takes Return.
-- **Primary while recording:** Same `.borderedProminent`, but `.tint(.red)`. The button itself becomes the recording signal.
+- **Primary:** `.borderedProminent`, tinted with the system accent. The single lead action on a surface (Record a Call, Save Note, a missing setup step, or the onboarding step action). Record a Call (with a bordered In Person beside it)spans the menu. In the onboarding footer the lead action takes Return.
+- **Primary while recording:** A coral Stop capsule sits beside the destination in Studio. The floating panel retains its native red button.
 - **Secondary:** `.bordered` or the system default, often at `.controlSize(.small)` (Back, Skip, Change…, Make All Notes, Review…).
 - **Borderless / icon:** the shared `IconButton`: `.borderless`, an SF Symbol, and a 22pt minimum hit area, for quit, dismiss, open folder and remove-row. Always paired with a `.help(...)` tooltip and an accessibility label.
 - **Plain text:** `.borderless` text buttons for low-stakes inline actions (Clear…, Settings…), and `.link` for Show All / Show Fewer.
@@ -257,7 +257,7 @@ Every control is a stock SwiftUI/AppKit primitive used with its default styling.
 
 ### Menu Bar Icon and Rows
 - The menu-bar icon is the status surface: a waveform when idle, a waveform with a badge for failures, Needs Attention or a pending review, and a red record symbol while recording, each with a VoiceOver label. There is no status badge inside the menu; the current-job slot (recording card, processing card, or start controls) says what is happening.
-- Menu rows are `.plain` buttons with `.body` titles and `.subheadline` secondary subtitles, highlighted on hover. The recording card is a `.quaternary` fill naming the source, with the timer trailing, level meters and a "Saves to" line.
+- Menu rows are `.plain` buttons with `.body` titles and `.subheadline` secondary subtitles, highlighted on hover. The Studio card pairs the source with a large monospaced-digit clock. Violet mic and mint call bars show the last three seconds of measured peaks, without animation. In-person recordings show only the mic.
 - Relaunching after Screen Recording is granted is always the shared `RelaunchButton`, labelled "Relaunch Now".
 
 ### States that wait on the user

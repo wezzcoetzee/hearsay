@@ -175,12 +175,27 @@ import Testing
         #expect(monitor.micSilent == false)
     }
 
+    @Test func waveformKeepsRawChannelPeaksUntilTheyScrollOut() {
+        let monitor = AudioLevelMonitor()
+        monitor.sink.submitMic(0.8)
+        monitor.sink.submitSystem(0.3)
+        monitor.tick(now: start)
+        for step in 1..<LevelHistory.capacity {
+            monitor.tick(now: start.addingTimeInterval(Double(step) * 0.066))
+        }
+        #expect(monitor.history.samples.first == .init(mic: 0.8, system: 0.3))
+        #expect(monitor.history.samples.dropFirst().allSatisfy { $0 == .init(mic: 0, system: 0) })
+        monitor.tick(now: start.addingTimeInterval(4))
+        #expect(monitor.history.samples.allSatisfy { $0 == .init(mic: 0, system: 0) })
+    }
+
     @Test func stopClearsEverything() {
         let monitor = AudioLevelMonitor()
         monitor.sink.submitMic(1)
         monitor.tick(now: start)
         monitor.tick(now: start.addingTimeInterval(30))
         monitor.stop()
+        #expect(monitor.history.samples.allSatisfy { $0 == .init(mic: 0, system: 0) })
         #expect(monitor.mic == 0)
         #expect(monitor.system == 0)
         #expect(monitor.micSilent == false)
