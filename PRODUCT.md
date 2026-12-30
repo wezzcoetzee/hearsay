@@ -1,12 +1,10 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 ## Platform
 
-ios
+macos
 
-Recorded as `ios` only because Impeccable has no macOS value; it loads Apple-native guidance (SF type, semantic colors, Dynamic Type, materials, VoiceOver). The product is a native **macOS** app: SwiftUI, a menu-bar utility (`LSUIElement`, no Dock icon), macOS 14+, Apple Silicon only. iPhone-specific rules (tab bars, safe areas, edge-swipe back, 44pt touch targets) do not apply; macOS HIG conventions (menu-bar extras, popovers, Settings windows, floating panels, pointer and keyboard) do.
+A native **macOS** app that follows Apple-native guidance (SF type, semantic colors, Dynamic Type, materials, VoiceOver): SwiftUI, a menu-bar utility (`LSUIElement`, no Dock icon), macOS 14+, Apple Silicon only. iPhone-specific rules (tab bars, safe areas, edge-swipe back, 44pt touch targets) do not apply; macOS HIG conventions (menu-bar extras, popovers, Settings windows, floating panels, pointer and keyboard) do.
 
 ## Users
 
