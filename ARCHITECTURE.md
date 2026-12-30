@@ -142,7 +142,7 @@ A failure, cancel or **Name Later** does not change the state. The recording sta
 - The call track is written as fragmented m4a; an unfragmented one is unreadable after a crash.
 - The two tracks start at different moments. The call transcript is shifted by `systemTrackOffset` before merging, and after diarization, which reads the file on its own timeline.
 - A retry reuses `transcript.json`, so changing the model or diarization setting does not affect it. A transcript with failed diarization is not saved, so a retry tries again.
-- If archiving fails, the audio stays in the recording folder although the session is `noted`.
+- If archiving fails, or **Keep audio** is on with no audio folder, the audio stays in the recording folder although the session is `noted`.
 - Removing a history entry never deletes files.
 
 **Concurrency and platform**
@@ -151,12 +151,12 @@ A failure, cancel or **Name Later** does not change the state. The recording sta
 - `WhisperKit` must be loaded with `load: true`, or chunks of a long recording load the models concurrently and segfault.
 - `MicCapture` builds a new `AVAudioEngine` for every recording and installs its tap through `ObjCException.catching`. A stale format raises an Objective-C exception that corrupts the Swift concurrency runtime.
 - While recording, the app holds the mic open, so a quiet mic cannot signal the end of a call. The end comes from the call app's audio output stopping or the app quitting (the latter only with auto-detect on).
-- Watching audio output needs macOS 14.4. On 14.0 to 14.3 a detected call does not stop when its audio does.
+- Watching audio output needs macOS 14.4. On 14.0 to 14.3 a detected call does not stop when its audio does, and a background Slack or Teams counts as using the mic just by running.
 - Ollama silently truncates a prompt that overflows its context window, so `num_ctx` is sized from the transcript, up to a 32,768-token cap.
 
 **Releases**
 
-- Pushing a `v*` tag builds and publishes a GitHub release through [release.yml](.github/workflows/release.yml) and [release.sh](Scripts/release.sh).
+- Pushing a `v*` tag builds and publishes a GitHub release through [release.yml](.github/workflows/release.yml) and [release.sh](Scripts/release.sh). Release builds are not notarized, and CI has no signing identity, so [sign.sh](Scripts/sign.sh) signs them ad-hoc.
 - macOS ties permission grants to the code signature. Local builds use a self-signed certificate ([setup-signing.sh](Scripts/setup-signing.sh)) so grants survive rebuilds.
 
 ## Key decisions

@@ -38,13 +38,13 @@ Three commitments together, which a cloud meeting recorder cannot truthfully cla
 
 ## Capabilities and Constraints
 
-- Transcription is English only. Models: `small` (Accurate, default), `large-v3` (Most accurate), `tiny` (Fastest).
+- Transcription is English only. Models: `small` (Accurate, default), `large-v3` (Most accurate), `base` (Balanced), `tiny` (Fastest).
 - Summary backends: local Ollama, or cloud Anthropic with an API key stored in the Keychain. If a summary fails, the note says why.
 - Permissions: Microphone (always), Screen Recording (calls only), Accessibility (Meet detection and participant names, optional).
 - Recovery: recordings that never became notes are kept under *Needs Attention*, including across crashes and relaunches.
 - Recent Recordings in the menu; removing an entry never deletes files.
 - Meet capture targets the host browser's audio, so other tabs in that browser can bleed in.
-- **Distribution:** both the Mac App Store and a notarized direct download (DMG).
+- **Distribution:** intended for both the Mac App Store and a notarized direct download (DMG). Neither is set up yet: GitHub releases carry an un-notarized DMG and zip, and the app has no App Sandbox entitlement.
 
 ## Brand Personality
 

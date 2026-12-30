@@ -179,9 +179,9 @@ The palette is not authored; it is inherited. Every color is a SwiftUI semantic 
 **Character:** One typeface, the platform's own, expressed entirely through SwiftUI's semantic text styles. Hierarchy comes from the system's built-in scale and weight contrast, never from hand-picked point sizes. This guarantees Dynamic Type support for free. Sizes below are the macOS defaults at the standard text size.
 
 ### Hierarchy
-- **Display** (`.title2`, bold, 17pt): The app name in the onboarding header. The single largest text in the product.
-- **Title** (`.title3`, bold, 15pt): Onboarding step titles and the done-state heading.
-- **Headline** (`.headline`, bold, 13pt): The menu title, the call prompt title, and the participant review heading. The workhorse heading.
+- **Display** (`.title2`, bold, 17pt): The app name in the onboarding header. The largest text outside the Studio recording card's 34pt clock.
+- **Title** (`.title3`, bold, 15pt): The menu title, onboarding step titles and the done-state heading.
+- **Headline** (`.headline`, bold, 13pt): The call prompt title, and the participant review heading. The workhorse heading.
 - **Body** (`.body`, regular, 13pt): Menu row titles and the call prompt's consent line. Kept short; these surfaces are read in glances.
 - **Callout** (`.callout`, regular, 12pt): Onboarding explanatory copy, the privacy callout, and the collapsed panel's timer.
 - **Subheadline** (`.subheadline`, regular, 11pt): The most-used style. Row subtitles, review quotes, warnings, and "Show All" links. This is where the interface does most of its talking, quietly.
@@ -197,7 +197,7 @@ The palette is not authored; it is inherited. Every color is a SwiftUI semantic 
 
 Every surface has a fixed width sized to its job, and height follows content. There are no breakpoints: the windows don't resize, so nothing reflows.
 
-- **Menu:** 340pt wide, 14pt inset, 12pt between sections.
+- **Menu:** 340pt wide, 16pt inset, 12pt between sections.
 - **Call prompt:** 360pt wide, 16pt inset, 12pt between rows. Pinned bottom-right with a 24pt screen inset.
 - **Recording panel:** 292 x 92 expanded, 168 x 40 collapsed, same placement as the call prompt.
 - **Participant review:** 420pt wide, sized to content up to 80% of the screen; 20pt insets. Labels right-align in a 76pt column, so follow-up rows indent 84pt to line up with the fields.
@@ -241,7 +241,7 @@ Every control is a stock SwiftUI/AppKit primitive used with its default styling.
 - **Primary while recording:** A coral Stop capsule sits beside the destination in Studio. The floating panel retains its native red button.
 - **Secondary:** `.bordered` or the system default, often at `.controlSize(.small)` (Back, Skip, Change…, Make All Notes, Review…).
 - **Borderless / icon:** the shared `IconButton`: `.borderless`, an SF Symbol, and a 22pt minimum hit area, for quit, dismiss, open folder and remove-row. Always paired with a `.help(...)` tooltip and an accessibility label.
-- **Plain text:** `.borderless` text buttons for low-stakes inline actions (Clear…, Settings…), and `.link` for Show All / Show Fewer.
+- **Plain text:** `.link` for Show All / Show Fewer.
 - **Control sizing:** `.large` for Start/Stop Recording, default in onboarding and settings, `.small` for dense menu rows and banners. Size signals stakes.
 
 ### Toggles
