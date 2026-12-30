@@ -61,7 +61,7 @@ The guide ends by opening the menu once, so you can see where the app lives (it 
 ## Usage
 
 1. Click the waveform menu-bar icon.
-2. Choose your **Notes folder** (your Obsidian vault, or any folder) when the setup guide asks, or later in **Settings…** under Notes, where you can also pick the **Transcription accuracy** (the Whisper model: `small`, labelled Accurate, by default; `large-v3` Most accurate; `tiny` Fastest). Transcription is English only.
+2. Choose your **Notes folder** (your Obsidian vault, or any folder) when the setup guide asks, or later in **Settings…** under Notes, where you can also pick the **Transcription accuracy** (the Whisper model: `small`, labelled Accurate, by default; `large-v3` Most accurate; `base` Balanced; `tiny` Fastest). Transcription is English only.
 3. **Manual:** click *Record a Call* (both sides) / *Stop*, or *In Person* beside it for an ad-hoc in-person meeting, which captures the microphone only. Without Screen Recording, the only button is *Record in Person* and auto-detect is off.
 4. **Auto:** toggle *Auto-detect calls* (in the menu or Settings under General). When your mic goes live in a call (Slack or Teams in front, a browser with a live Google Meet tab, or Slack or Teams in the background using the mic itself), a prompt appears at the bottom-right with a 15 second countdown; click *Start Recording* to begin, or *Not Now*. If you do nothing, the prompt dismisses and nothing is recorded. If the last recording is still waiting for speaker names, *Start Recording* parks that one under Needs Attention to name later. The review window's *Name Later* (or Esc, or its close button) does the same. A detected call's recording stops when the call app stops playing audio for 12 seconds, or quits. (Its own mic can't signal the end: this app keeps the mic open while recording.)
 
@@ -73,32 +73,9 @@ In-person recordings have no second track to tell you apart from everyone else, 
 
 If diarization splits one person into two voices, the − next to a voice folds its lines into the nearest other call voice (never into `Me`), with Undo. Names read off the call window are listed as "Seen on screen, not heard" and start unticked, since a Slack window also shows channel names; only ticked ones reach the note.
 
-## Layout
+## Architecture
 
-```
-Sources/Hearsay/
-├── App.swift                      MenuBarExtra UI
-├── Components.swift               shared Caution, IconButton, FolderChoice, RelaunchButton, Copy
-├── Presentation.swift             shared names and symbols, VoiceOver Announcer
-├── AppCoordinator.swift           wires detector → confirmation → recorder
-├── Settings.swift                 model, vault (bookmark), toggles
-├── SettingsView.swift             settings pane UI
-├── Onboarding.swift               first-run setup guide
-├── PermissionsManager.swift       microphone / screen-recording / accessibility status
-├── Keychain.swift                 secure storage for the Anthropic API key
-├── ParticipantReview.swift        post-recording dialog: name each voice, confirm the roster
-├── Capture/                       RecordingController, System/Mic capture, Session
-├── Transcription/                 WhisperKit service, merge, segment model, Diarizer
-├── RecordingControlPanel.swift    floating timer / stop panel while recording
-├── FloatingPanel.swift            shared setup for the floating panels
-├── Summary/Summary.swift          Ollama / Claude summarizers
-├── Pipeline/                      NotePipeline (post-recording sequence), Roster (voice → name)
-├── Output/                        MarkdownWriter (note rendering), RecordingHistory,
-                                   AudioArchiver + AudioFilenameFormatter (kept audio), FileNaming
-└── Detection/                     CallDetector + CallActivityMonitor + AudioProcesses (Core Audio),
-                                   BrowserCallDetector (Meet tab) + ParticipantDetector over AccessibilityTree,
-                                   ConfirmationController
-```
+See [ARCHITECTURE.md](ARCHITECTURE.md) for how the parts fit together and where they live.
 
 ## Status
 
